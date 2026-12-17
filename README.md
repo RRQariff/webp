@@ -104,7 +104,7 @@ Semua tabel memakai UUID, `createdAt`/`updatedAt`, foreign key dengan `onDelete`
 
 ## Variabel Environment
 
-Salin `.env.example` → `.env.local` (atau `.env`) dan isi:
+Salin `.env.example` → `.env` dan isi. Gunakan **satu file `.env` saja** (Next.js, Prisma CLI, dan script seed semuanya membaca `.env`); jangan membuat `.env.local` duplikat karena nilainya akan menimpa `.env` dan mudah menimbulkan konflik.
 
 | Variabel | Wajib | Keterangan |
 |---|---|---|
@@ -125,8 +125,9 @@ Prasyarat: Node.js 20+ (diuji pada Node 24), npm. Di Windows PowerShell jika `np
 
 ```bash
 npm install
-cp .env.example .env.local   # lalu isi kredensial (opsional; tanpa DB = mode demo)
+cp .env.example .env   # lalu isi kredensial (opsional; tanpa DB = mode demo)
 npm run db:generate          # generate Prisma Client
+npm run db:check             # diagnosa koneksi DB (DNS, TCP, query Prisma)
 npm run dev                  # http://localhost:3000
 ```
 
@@ -142,7 +143,7 @@ npm run start       # jalankan build produksi
 
 1. Buat project di [supabase.com](https://supabase.com).
 2. **Project Settings → Database → Connection string**: ambil connection string *Transaction pooler* (port 6543 → `DATABASE_URL`) dan *Session pooler* (port 5432 → `DIRECT_URL`), ganti password.
-3. **Project Settings → API**: salin Project URL, anon key, dan service_role key ke `.env.local`.
+3. **Project Settings → API**: salin Project URL, anon key, dan service_role key ke `.env`.
 4. **Storage**: buat bucket bernama `media` dan tandai **Public** (atau ganti `SUPABASE_STORAGE_BUCKET`).
 5. Jalankan migrasi + seed:
    ```bash
@@ -184,6 +185,31 @@ npm run start       # jalankan build produksi
 - Program & kegiatan resmi (judul, deskripsi, tujuan, tanggal, lokasi, foto).
 - Artikel/cerita resmi dan dokumentasi galeri.
 - Statistik dampak resmi (otomatis dihitung dari database: jumlah relawan, program terbit, kegiatan terbit, kemitraan).
+
+## Troubleshooting Koneksi Database (`P1001: Can't reach database server`)
+
+Jika muncul error Prisma `P1001` saat membuka halaman (mis. `src/lib/settings.ts`), jalankan:
+
+```bash
+npm run db:check
+```
+
+Script ini memeriksa tanpa membocorkan password: host/port/parameter URL, resolusi DNS, koneksi TCP ke semua IP pooler, query `SELECT 1` lewat Prisma, dan jumlah baris data. Output `HASIL: KONEKSI DATABASE SEHAT` berarti konfigurasi dan jaringan dari mesin ini baik.
+
+Konfigurasi yang dipakai:
+- `DATABASE_URL`: Supabase **Transaction pooler** `aws-1-ap-southeast-1.pooler.supabase.com:6543` dengan `?pgbouncer=true&connection_limit=1&connect_timeout=15&pool_timeout=15` (kompatibel dengan transaction pooling; prepared statements dinonaktifkan lewat `pgbouncer=true`).
+- `DIRECT_URL`: **Session pooler** `aws-1-ap-southeast-1.pooler.supabase.com:5432` untuk migrasi (`prisma migrate deploy`). Host direct `db.<ref>.supabase.co` hanya punya record IPv6 di jaringan ini, sehingga session pooler IPv4 dipakai.
+- Hanya ada satu file env (`.env`); `.env.local` duplikat dihapus agar tidak saling menimpa.
+
+Penyebab umum dan tindakan:
+1. **Gangguan jaringan/ISP sementara** — `db:check` menunjukkan TCP gagal. Coba koneksi internet lain, nonaktifkan VPN/proxy, lalu ulangi.
+2. **Project Supabase paused / maintenance** — cek dashboard Supabase; jika paused klik Restore. Pastikan status project `ACTIVE_HEALTHY`.
+3. **DNS** — `db:check` menunjukkan DNS gagal; ganti DNS ke `1.1.1.1`/`8.8.8.8` atau flush DNS (`ipconfig /flushdns`).
+4. **Kredensial salah** — Prisma memberi `P1000` (bukan P1001). Reset password database di Supabase Dashboard lalu perbarui `.env` (jangan pernah commit `.env`).
+5. **Server dev memegang env lama** — hentikan dan jalankan ulang `npm run dev` setelah mengubah `.env`.
+6. **Pooler sibuk/timeout** — parameter `connect_timeout=15&pool_timeout=15` membuat Prisma gagal cepat dengan pesan jelas; ulangi permintaan atau cek dashboard Supabase.
+
+Catatan: `getSiteSettings()` sengaja menampilkan data demo sementara bila query gagal, tetapi error aslinya tetap dicatat di log server (`Failed to load settings`). Perbaiki koneksi agar data database tampil.
 
 ## Sudah Diverifikasi
 - `npm run typecheck` — lulus tanpa error.
