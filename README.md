@@ -190,4 +190,11 @@ npm run start       # jalankan build produksi
 - `npm run lint` — lulus tanpa error/warning.
 - `npm run build` — berhasil (semua rute publik & admin terkompilasi).
 - Uji HTTP mode demo: semua halaman publik 200, `/admin/login` 200, `/sitemap.xml` & `/robots.txt` 200, slug tidak dikenal 404.
-- Belum dapat diuji tanpa kredensial: koneksi DB, migrasi, seed, login Supabase Auth, CRUD admin, unggah Storage, ekspor CSV dari DB, dan pengiriman formulir ke database.
+- Uji dengan Supabase nyata (project `turuntangan-pontianak`, region Singapore):
+  - `npm run db:migrate` dan `npm run db:seed` berhasil; konten publik terbaca dari database dan banner DEMO tidak lagi tampil.
+  - Login admin berhasil (redirect ke `/admin/dashboard`), halaman admin (`/admin/dashboard`, `/admin/volunteers`, `/admin/programs`, `/admin/settings`, `/admin/categories`) mengembalikan 200; akses tanpa sesi diarahkan ke `/admin/login`.
+  - Server Action admin `saveCategory` berhasil menulis ke database (data uji sudah dibersihkan).
+  - Formulir publik `/gabung` dan `/kontak` berhasil menyimpan `Volunteer` & `Partnership` ke database; email relawan duplikat ditolak; data uji sudah dibersihkan.
+  - Ekspor CSV `/api/admin/volunteers/export` mengembalikan `text/csv` dengan header yang benar.
+  - Unggah/ambil/hapus objek uji di bucket publik `media` berhasil.
+- Catatan: unggah gambar dari form admin, CRUD lengkap seluruh entitas, dan pengelolaan pengguna belum diuji satu per satu lewat browser; alur inti (DB, auth, Server Action, Storage, form publik) sudah terverifikasi.
