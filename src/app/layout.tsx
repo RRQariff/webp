@@ -1,3 +1,4 @@
+import "./globals.css";
 import { Archivo } from "next/font/google";
 
 const archivo = Archivo({
